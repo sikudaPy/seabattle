@@ -6,7 +6,8 @@ from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth import login, authenticate
 from django.core.cache import cache
 from django.contrib.auth.models import User
-from .models import ChatMessage
+from django.utils import timezone
+from .models import ChatMessage, UserProfile
 from asgiref.sync import sync_to_async
 
 from seabattle import settings
@@ -30,13 +31,27 @@ async def index(request):
             if str(user.id) in user_id_list:
                 list_users.append(user.username) 
 
+        fCommentWithDate = False
+        try:
+            profile = await sync_to_async(UserProfile.objects.get)(user=request.user)
+            if(profile.fCommentWithDate):
+                fCommentWithDate = True
+        except UserProfile.DoesNotExist:        
+            fCommentWithDate = False
+
         last_20_chatmessages = ''
         list_messages = await sync_to_async(list)(ChatMessage.objects.order_by('-datetime')[:20]) 
         for message in list_messages:
             # Returns the object if found, or None if it doesn't exist
             user = next((item for item in allUsers if item.id == message.user_id), None)
+
+            if fCommentWithDate:
+                datetext = message.datetime.strftime("%d.%m-%H:%M")
+            else:
+                datetext = ""     
+
             if user:
-                last_20_chatmessages += user.username + ": "+message.message+"\n"
+                last_20_chatmessages += user.username + ": "+datetext+" "+message.message+"\n"
             else:
                 last_20_chatmessages += 'any' + ": "+message.message+"\n"            
 
